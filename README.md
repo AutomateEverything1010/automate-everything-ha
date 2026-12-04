@@ -74,6 +74,18 @@ An automatic [safety scanner](scripts/check-secrets.sh) runs on every change, he
 
 ---
 
+## ☕ Support the channel
+
+These configs are free. If one saved you a weekend, you can say thanks here:
+
+<div align="center">
+
+[![Buy Me a Coffee](https://img.shields.io/badge/☕_Buy_me_a_coffee-support_the_channel-FFDD00?style=for-the-badge&labelColor=313F40)](https://buymeacoffee.com/automateverything)
+
+</div>
+
+---
+
 ## 💬 Questions & ideas
 
 - 🎥 **Ask in the video comments.** That's the fastest way to reach me.

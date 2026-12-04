@@ -1260,6 +1260,8 @@ visual-dashboard/
 
 **Built your own version?** Show it off in the video comments! 🙌
 
+[![Buy Me a Coffee](https://img.shields.io/badge/☕_Buy_me_a_coffee-support_the_channel-FFDD00?style=for-the-badge&labelColor=313F40)](https://buymeacoffee.com/automateverything)
+
 [⬅️ Back to all projects](../README.md)
 
 </div>
