@@ -1,3 +1,5 @@
 #!/usr/bin/env bash
-# Blocks the commit if the safety scanner finds anything private.
-exec "$(git rev-parse --show-toplevel)/scripts/check-secrets.sh"
+# Blocks the commit if anything private is found, or a README shows an outdated YAML.
+ROOT="$(git rev-parse --show-toplevel)"
+"$ROOT/scripts/check-secrets.sh" || exit 1
+python3 "$ROOT/scripts/sync-yaml-into-readme.py" --check

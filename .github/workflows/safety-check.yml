@@ -15,3 +15,5 @@ jobs:
       - uses: actions/checkout@v4
       - name: Run safety scanner
         run: ./scripts/check-secrets.sh
+      - name: README shows the latest YAML
+        run: python3 scripts/sync-yaml-into-readme.py --check
