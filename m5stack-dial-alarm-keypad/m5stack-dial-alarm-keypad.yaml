@@ -1,0 +1,836 @@
+# ╔══════════════════════════════════════════════════════════════════════╗
+# ║   DIY Home Assistant Alarm Keypad  ·  M5Stack Dial + ESPHome + LVGL  ║
+# ╚══════════════════════════════════════════════════════════════════════╝
+#
+#  What it does
+#    🕒  Clock screen (time comes from Home Assistant) with a seconds ring
+#    👆  Tap it → "Home Modes" menu → toggle Away / Maid mode with a PIN
+#    🚨  Red Night Mode screen + buzzer while Home Assistant runs a grace period
+#    ⏱️  Goes back to the clock after 2 minutes without a touch
+#
+#  To make it yours you only need to:
+#    1. Edit the  ✏️ YOUR SETTINGS  block just below
+#    2. Put your Wi-Fi, PIN and keys in secrets.yaml  (copy secrets.example.yaml)
+#    3. Create the 4 helpers in Home Assistant          (see home-assistant/helpers.yaml)
+#
+#  Everything under  "⚙️ HARDWARE"  and below works as-is on an M5Stack Dial.
+#  Step-by-step guide: README.md in this folder.
+
+
+# ════════════════════════════════════════════════════════════════════════
+#  ✏️ YOUR SETTINGS: change these to match your home
+# ════════════════════════════════════════════════════════════════════════
+substitutions:
+
+  # ── Device ────────────────────────────────────────────────────────────
+  device_name: alarm-keypad-dial          # lowercase letters, numbers and dashes only
+  friendly_name: Alarm Keypad Dial        # the name you'll see in Home Assistant
+
+  # ── Your Home Assistant helpers (Toggle / input_boolean) ──────────────
+  away_entity: input_boolean.away_mode                    # button 1
+  maid_entity: input_boolean.maid_mode                    # button 2
+  night_entity: input_boolean.night_mode                  # turned OFF by the PIN on the red screen
+  grace_entity: input_boolean.night_alarm_grace_active    # ON = show the red screen + beep
+
+  # ── Text on the two mode buttons ──────────────────────────────────────
+  mode_1_name: AWAY MODE
+  mode_2_name: MAID MODE
+
+  # ── The four keys on the PIN pad ──────────────────────────────────────
+  #    ⚠️ Your PIN (in secrets.yaml) can only use these four digits!
+  key_top_left: "1"
+  key_top_right: "3"
+  key_bottom_left: "6"
+  key_bottom_right: "9"
+
+  # ── Behaviour ─────────────────────────────────────────────────────────
+  idle_timeout_ms: "120000"               # back to the clock after 2 min (milliseconds)
+
+  # ── 🔒 Your PIN is NOT typed here: it is read from secrets.yaml ───────
+  keypad_pin: !secret keypad_pin
+
+
+# ════════════════════════════════════════════════════════════════════════
+#  📡 CONNECTIVITY: Wi-Fi, Home Assistant API, over-the-air updates
+#     All private values come from secrets.yaml, never from this file.
+# ════════════════════════════════════════════════════════════════════════
+esphome:
+  name: ${device_name}
+  friendly_name: ${friendly_name}
+
+  on_boot:
+    priority: -100
+    then:
+      - lambda: |-
+          id(page) = 0;
+          id(last_touch_ms) = millis();
+      - lvgl.page.show: clock_page
+
+esp32:
+  board: esp32-s3-devkitc-1
+  framework:
+    type: esp-idf
+
+logger:
+
+api:
+  encryption:
+    key: !secret api_encryption_key
+
+ota:
+  - platform: esphome
+    password: !secret ota_password
+
+wifi:
+  ssid: !secret wifi_ssid
+  password: !secret wifi_password
+
+
+# ════════════════════════════════════════════════════════════════════════
+#  🧠 MEMORY: small variables the keypad keeps track of
+# ════════════════════════════════════════════════════════════════════════
+#  page          0 = clock · 1 = modes · 2 = PIN · 3 = confirmation · 4 = night
+#  selected_mode 0 = mode 1 (away) · 1 = mode 2 (maid) · 2 = disarm night
+globals:
+  - id: page
+    type: int
+    initial_value: "0"
+
+  - id: selected_mode
+    type: int
+    initial_value: "0"
+
+  - id: pin_buffer
+    type: std::string
+    initial_value: '""'
+
+  - id: last_touch_ms
+    type: uint32_t
+    initial_value: "0"
+
+
+# ════════════════════════════════════════════════════════════════════════
+#  🔤 FONTS: Montserrat, downloaded automatically from Google Fonts
+# ════════════════════════════════════════════════════════════════════════
+font:
+  - file: "gfonts://Montserrat@700"
+    id: clock_bold
+    size: 44
+    bpp: 4
+
+  - file: "gfonts://Montserrat@600"
+    id: clock_period_font
+    size: 16
+    bpp: 4
+
+  - file: "gfonts://Montserrat@500"
+    id: montserrat_12
+    size: 12
+    bpp: 4
+
+  - file: "gfonts://Montserrat@500"
+    id: montserrat_14
+    size: 14
+    bpp: 4
+
+  - file: "gfonts://Montserrat@600"
+    id: montserrat_16
+    size: 16
+    bpp: 4
+
+  - file: "gfonts://Montserrat@600"
+    id: montserrat_20
+    size: 20
+    bpp: 4
+
+  - file: "gfonts://Montserrat@700"
+    id: montserrat_22
+    size: 22
+    bpp: 4
+
+  - file: "gfonts://Montserrat@700"
+    id: montserrat_24
+    size: 24
+    bpp: 4
+
+  - file: "gfonts://Montserrat@700"
+    id: montserrat_28
+    size: 28
+    bpp: 4
+
+  - file: "gfonts://Montserrat@700"
+    id: montserrat_36
+    size: 36
+    bpp: 4
+
+
+# ════════════════════════════════════════════════════════════════════════
+#  ⚙️ HARDWARE: M5Stack Dial pins (no changes needed)
+# ════════════════════════════════════════════════════════════════════════
+output:
+  - platform: ledc
+    pin: GPIO3
+    id: buzzer
+
+rtttl:
+  output: buzzer
+
+switch:
+  - platform: gpio
+    pin: GPIO9
+    id: backlight
+    restore_mode: ALWAYS_ON
+
+spi:
+  clk_pin: GPIO6
+  mosi_pin: GPIO5
+
+i2c:
+  id: bus_a
+  sda: GPIO11
+  scl: GPIO12
+
+touchscreen:
+  - platform: ft63x6
+    id: touch
+    i2c_id: bus_a
+    address: 0x38
+    on_touch:
+      then:
+        - lambda: |-
+            id(last_touch_ms) = millis();
+
+        # Tapping the clock opens the Home Modes menu
+        - if:
+            condition:
+              lambda: "return id(page) == 0;"
+            then:
+              - lambda: |-
+                  id(page) = 1;
+              - lvgl.page.show: modes_page
+
+display:
+  - platform: ili9xxx
+    model: gc9a01a
+    id: screen
+    cs_pin: GPIO7
+    dc_pin: GPIO4
+    reset_pin: GPIO8
+    invert_colors: true
+    dimensions:
+      width: 240
+      height: 240
+
+
+# ════════════════════════════════════════════════════════════════════════
+#  🖥️ SCREENS: built with LVGL
+#     clock_page → modes_page → pin_page → confirmation_page
+#     night_page appears on its own when the grace helper turns ON
+# ════════════════════════════════════════════════════════════════════════
+lvgl:
+  displays:
+    - screen
+
+  touchscreens:
+    - touch
+
+  pages:
+    # ── ① Clock ───────────────────────────────────────────────────────
+    - id: clock_page
+      bg_color: 0x000000
+      widgets:
+        - arc:
+            id: seconds_ring
+            width: 210
+            height: 210
+            align: CENTER
+            arc_width: 6
+            min_value: 0
+            max_value: 60
+            value: 0
+            indicator:
+              arc_color: 0x00BCD4
+              arc_width: 6
+
+        - label:
+            id: clock_lbl
+            text: "12:00"
+            text_color: 0xFFFFFF
+            text_font: clock_bold
+            align: CENTER
+            x: 0
+            y: -8
+
+        - label:
+            id: clock_period
+            text: "AM"
+            text_color: 0xFFFFFF
+            text_font: clock_period_font
+            align: CENTER
+            x: 0
+            y: 30
+
+        - label:
+            text: "TOUCH TO CONTINUE"
+            text_color: 0xFFFFFF
+            text_font: montserrat_12
+            align: CENTER
+            y: 65
+
+    # ── ② Home Modes menu ─────────────────────────────────────────────
+    - id: modes_page
+      bg_color: 0x000000
+      widgets:
+        - label:
+            text: "HOME MODES"
+            text_color: 0x00BCD4
+            text_font: montserrat_20
+            align: CENTER
+            y: -78
+
+        - button:
+            id: away_button
+            align: CENTER
+            y: -25
+            width: 190
+            height: 54
+            bg_color: 0x303030
+            widgets:
+              - label:
+                  id: away_button_lbl
+                  text: "${mode_1_name}: OFF"
+                  text_font: montserrat_16
+                  text_color: 0xFFFFFF
+                  align: CENTER
+            on_click:
+              - lambda: |-
+                  id(selected_mode) = 0;
+                  id(pin_buffer).clear();
+                  id(page) = 2;
+              - lvgl.label.update:
+                  id: pin_title
+                  text: "${mode_1_name}"
+              - lvgl.label.update:
+                  id: pin_display
+                  text: "----"
+              - lvgl.page.show: pin_page
+
+        - button:
+            id: maid_button
+            align: CENTER
+            y: 35
+            width: 190
+            height: 54
+            bg_color: 0x303030
+            widgets:
+              - label:
+                  id: maid_button_lbl
+                  text: "${mode_2_name}: OFF"
+                  text_font: montserrat_16
+                  text_color: 0xFFFFFF
+                  align: CENTER
+            on_click:
+              - lambda: |-
+                  id(selected_mode) = 1;
+                  id(pin_buffer).clear();
+                  id(page) = 2;
+              - lvgl.label.update:
+                  id: pin_title
+                  text: "${mode_2_name}"
+              - lvgl.label.update:
+                  id: pin_display
+                  text: "----"
+              - lvgl.page.show: pin_page
+
+        - label:
+            text: "TOUCH CLOCK TO RETURN"
+            text_color: 0x777777
+            text_font: montserrat_12
+            align: CENTER
+            y: 91
+
+    # ── ③ PIN pad ─────────────────────────────────────────────────────
+    - id: pin_page
+      bg_color: 0x000000
+      widgets:
+        - label:
+            id: pin_title
+            text: "${mode_1_name}"
+            text_color: 0x00BCD4
+            text_font: montserrat_20
+            align: CENTER
+            y: -88
+
+        - label:
+            text: "Enter PIN"
+            text_color: 0xFFFFFF
+            text_font: montserrat_14
+            align: CENTER
+            y: -62
+
+        - label:
+            id: pin_display
+            text: "----"
+            text_color: 0xFFFFFF
+            text_font: montserrat_28
+            align: CENTER
+            y: -35
+
+        - button:
+            align: CENTER
+            x: -43
+            y: 8
+            width: 76
+            height: 40
+            widgets:
+              - label:
+                  text: "${key_top_left}"
+                  text_font: montserrat_20
+                  align: CENTER
+            on_click:
+              - script.execute:
+                  id: enter_digit
+                  digit: ${key_top_left}
+
+        - button:
+            align: CENTER
+            x: 43
+            y: 8
+            width: 76
+            height: 40
+            widgets:
+              - label:
+                  text: "${key_top_right}"
+                  text_font: montserrat_20
+                  align: CENTER
+            on_click:
+              - script.execute:
+                  id: enter_digit
+                  digit: ${key_top_right}
+
+        - button:
+            align: CENTER
+            x: -43
+            y: 53
+            width: 76
+            height: 40
+            widgets:
+              - label:
+                  text: "${key_bottom_left}"
+                  text_font: montserrat_20
+                  align: CENTER
+            on_click:
+              - script.execute:
+                  id: enter_digit
+                  digit: ${key_bottom_left}
+
+        - button:
+            align: CENTER
+            x: 43
+            y: 53
+            width: 76
+            height: 40
+            widgets:
+              - label:
+                  text: "${key_bottom_right}"
+                  text_font: montserrat_20
+                  align: CENTER
+            on_click:
+              - script.execute:
+                  id: enter_digit
+                  digit: ${key_bottom_right}
+
+        - button:
+            align: CENTER
+            y: 101
+            width: 170
+            height: 36
+            widgets:
+              - label:
+                  text: "BACK"
+                  text_font: montserrat_16
+                  align: CENTER
+            on_click:
+              - lambda: |-
+                  id(pin_buffer).clear();
+                  id(page) = 1;
+              - lvgl.label.update:
+                  id: pin_display
+                  text: "----"
+              - lvgl.page.show: modes_page
+
+    # ── ④ Confirmation ────────────────────────────────────────────────
+    - id: confirmation_page
+      bg_color: 0x000000
+      widgets:
+        - label:
+            id: confirmation_title
+            text: "MODE UPDATED"
+            text_color: 0x00BCD4
+            text_font: montserrat_22
+            align: CENTER
+
+        - label:
+            text: "Returning to menu..."
+            text_color: 0xFFFFFF
+            text_font: montserrat_14
+            align: CENTER
+            y: 35
+
+    # ── ⑤ Night Mode grace period (red screen) ────────────────────────
+    - id: night_page
+      bg_color: 0xFF0000
+      widgets:
+        - label:
+            text: "ENTER PIN TO"
+            text_color: 0xFFFFFF
+            text_font: montserrat_20
+            align: CENTER
+            y: -55
+
+        - label:
+            text: "DISARM NIGHT MODE"
+            text_color: 0xFFFFFF
+            text_font: montserrat_20
+            align: CENTER
+            y: -25
+
+        - label:
+            text: "5 MINUTE GRACE PERIOD"
+            text_color: 0xFFFFFF
+            text_font: montserrat_12
+            align: CENTER
+            y: 12
+
+        - button:
+            align: CENTER
+            y: 62
+            width: 190
+            height: 48
+            bg_color: 0xFFFFFF
+            widgets:
+              - label:
+                  text: "ENTER PIN"
+                  text_color: 0xFF0000
+                  text_font: montserrat_16
+                  align: CENTER
+            on_click:
+              - lambda: |-
+                  id(selected_mode) = 2;
+                  id(pin_buffer).clear();
+                  id(page) = 2;
+              - lvgl.label.update:
+                  id: pin_title
+                  text: "DISARM NIGHT MODE"
+              - lvgl.label.update:
+                  id: pin_display
+                  text: "----"
+              - lvgl.page.show: pin_page
+
+
+# ════════════════════════════════════════════════════════════════════════
+#  🕒 CLOCK: time is synced from Home Assistant every second
+# ════════════════════════════════════════════════════════════════════════
+time:
+  - platform: homeassistant
+    id: ha_time
+    on_time:
+      - seconds: /1
+        then:
+          - lvgl.label.update:
+              id: clock_lbl
+              text: !lambda |-
+                auto t = id(ha_time).now();
+                char buf[10];
+                int hour = t.hour % 12;
+                if (hour == 0) {
+                  hour = 12;
+                }
+                snprintf(buf, sizeof(buf), "%d:%02d", hour, t.minute);
+                return std::string(buf);
+
+          - lvgl.label.update:
+              id: clock_period
+              text: !lambda |-
+                return id(ha_time).now().hour < 12
+                  ? std::string("AM")
+                  : std::string("PM");
+
+          - lvgl.arc.update:
+              id: seconds_ring
+              value: !lambda |-
+                return id(ha_time).now().second;
+
+
+# ════════════════════════════════════════════════════════════════════════
+#  🏠 HOME ASSISTANT STATES: the Dial listens to your helpers
+# ════════════════════════════════════════════════════════════════════════
+binary_sensor:
+  # Mode 1 (Away): yellow button when ON
+  - platform: homeassistant
+    id: away_state
+    entity_id: ${away_entity}
+    on_state:
+      then:
+        - if:
+            condition:
+              lambda: "return id(away_state).state;"
+            then:
+              - lvgl.button.update:
+                  id: away_button
+                  bg_color: 0xFFFF00
+              - lvgl.label.update:
+                  id: away_button_lbl
+                  text: "${mode_1_name}: ON"
+                  text_color: 0x000000
+            else:
+              - lvgl.button.update:
+                  id: away_button
+                  bg_color: 0x303030
+              - lvgl.label.update:
+                  id: away_button_lbl
+                  text: "${mode_1_name}: OFF"
+                  text_color: 0xFFFFFF
+
+  # Mode 2 (Maid): yellow button when ON
+  - platform: homeassistant
+    id: maid_state
+    entity_id: ${maid_entity}
+    on_state:
+      then:
+        - if:
+            condition:
+              lambda: "return id(maid_state).state;"
+            then:
+              - lvgl.button.update:
+                  id: maid_button
+                  bg_color: 0xFFFF00
+              - lvgl.label.update:
+                  id: maid_button_lbl
+                  text: "${mode_2_name}: ON"
+                  text_color: 0x000000
+            else:
+              - lvgl.button.update:
+                  id: maid_button
+                  bg_color: 0x303030
+              - lvgl.label.update:
+                  id: maid_button_lbl
+                  text: "${mode_2_name}: OFF"
+                  text_color: 0xFFFFFF
+
+  # Night grace period: red screen + alarm beeps while ON
+  - platform: homeassistant
+    id: grace_state
+    entity_id: ${grace_entity}
+    on_state:
+      then:
+        - if:
+            condition:
+              lambda: "return id(grace_state).state;"
+            then:
+              - lambda: |-
+                  id(page) = 4;
+              - lvgl.page.show: night_page
+              - script.execute: grace_buzzer
+            else:
+              - rtttl.stop:
+              - script.stop: grace_buzzer
+              - if:
+                  condition:
+                    lambda: "return id(page) == 4;"
+                  then:
+                    - lambda: |-
+                        id(page) = 0;
+                        id(pin_buffer).clear();
+                    - lvgl.page.show: clock_page
+
+
+# ════════════════════════════════════════════════════════════════════════
+#  🔢 KEYPAD LOGIC: collect digits, check the PIN, tell Home Assistant
+# ════════════════════════════════════════════════════════════════════════
+script:
+  # Adds one digit, shows it masked (* *), checks the PIN after 4 digits
+  - id: enter_digit
+    parameters:
+      digit: int
+    then:
+      - if:
+          condition:
+            lambda: "return id(page) == 2 && id(pin_buffer).length() < 4;"
+          then:
+            - lambda: |-
+                id(pin_buffer) += std::to_string(digit);
+
+            - rtttl.play: "key:d=32,o=6,b=160:c6"
+
+            - lvgl.label.update:
+                id: pin_display
+                text: !lambda |-
+                  std::string masked;
+                  for (size_t i = 0; i < id(pin_buffer).length(); i++) {
+                    masked += "* ";
+                  }
+                  if (!masked.empty()) {
+                    masked.pop_back();
+                  }
+                  return masked;
+
+            - if:
+                condition:
+                  lambda: "return id(pin_buffer).length() == 4;"
+                then:
+                  - script.execute: verify_pin
+
+  # Correct PIN → toggle the selected helper in Home Assistant
+  # Wrong PIN   → error beep and clear
+  - id: verify_pin
+    then:
+      - if:
+          condition:
+            lambda: 'return id(pin_buffer) == "${keypad_pin}";'
+          then:
+            - rtttl.stop:
+            - rtttl.play: "success:d=4,o=5,b=140:c,e,g,c6"
+
+            # Disarm Night Mode (from the red screen)
+            - if:
+                condition:
+                  lambda: "return id(selected_mode) == 2;"
+                then:
+                  - homeassistant.action:
+                      action: input_boolean.turn_off
+                      data:
+                        entity_id: ${night_entity}
+                  - lvgl.label.update:
+                      id: confirmation_title
+                      text: "NIGHT MODE OFF!"
+
+            # Toggle mode 1 (Away)
+            - if:
+                condition:
+                  lambda: "return id(selected_mode) == 0;"
+                then:
+                  - if:
+                      condition:
+                        lambda: "return id(away_state).state;"
+                      then:
+                        - homeassistant.action:
+                            action: input_boolean.turn_off
+                            data:
+                              entity_id: ${away_entity}
+                        - lvgl.label.update:
+                            id: confirmation_title
+                            text: "${mode_1_name} OFF!"
+                      else:
+                        - homeassistant.action:
+                            action: input_boolean.turn_on
+                            data:
+                              entity_id: ${away_entity}
+                        - lvgl.label.update:
+                            id: confirmation_title
+                            text: "${mode_1_name} ON!"
+
+            # Toggle mode 2 (Maid)
+            - if:
+                condition:
+                  lambda: "return id(selected_mode) == 1;"
+                then:
+                  - if:
+                      condition:
+                        lambda: "return id(maid_state).state;"
+                      then:
+                        - homeassistant.action:
+                            action: input_boolean.turn_off
+                            data:
+                              entity_id: ${maid_entity}
+                        - lvgl.label.update:
+                            id: confirmation_title
+                            text: "${mode_2_name} OFF!"
+                      else:
+                        - homeassistant.action:
+                            action: input_boolean.turn_on
+                            data:
+                              entity_id: ${maid_entity}
+                        - lvgl.label.update:
+                            id: confirmation_title
+                            text: "${mode_2_name} ON!"
+
+            - lambda: |-
+                id(pin_buffer).clear();
+                id(page) = 3;
+
+            - lvgl.page.show: confirmation_page
+            - delay: 2s
+
+            - lambda: |-
+                id(page) = 1;
+
+            - lvgl.page.show: modes_page
+
+          else:
+            - rtttl.stop:
+            - rtttl.play: "error:d=8,o=4,b=100:c6,p,c6"
+
+            - lambda: |-
+                id(pin_buffer).clear();
+
+            - lvgl.label.update:
+                id: pin_display
+                text: "----"
+
+            - delay: 700ms
+
+  # Beeps once a second for as long as the grace helper is ON
+  - id: grace_buzzer
+    mode: restart
+    then:
+      - while:
+          condition:
+            lambda: "return id(grace_state).state;"
+          then:
+            - rtttl.play: "alarm:d=4,o=5,b=120:c6"
+            - delay: 1s
+
+
+# ════════════════════════════════════════════════════════════════════════
+#  🔁 HOUSEKEEPING: state refresh + idle timeout
+# ════════════════════════════════════════════════════════════════════════
+interval:
+  # Every 15 minutes, ask Home Assistant to re-send the helper states
+  - interval: 15min
+    then:
+      - homeassistant.action:
+          action: homeassistant.update_entity
+          data:
+            entity_id: ${away_entity}
+
+      - homeassistant.action:
+          action: homeassistant.update_entity
+          data:
+            entity_id: ${maid_entity}
+
+      - homeassistant.action:
+          action: homeassistant.update_entity
+          data:
+            entity_id: ${night_entity}
+
+      - homeassistant.action:
+          action: homeassistant.update_entity
+          data:
+            entity_id: ${grace_entity}
+
+  # Back to the clock after the idle timeout (never during the red screen)
+  - interval: 1s
+    then:
+      - if:
+          condition:
+            lambda: |-
+              return id(page) != 0 &&
+                     id(page) != 4 &&
+                     !id(grace_state).state &&
+                     (uint32_t)(millis() - id(last_touch_ms)) >= ${idle_timeout_ms};
+          then:
+            - lambda: |-
+                id(page) = 0;
+                id(pin_buffer).clear();
+            - lvgl.page.show: clock_page

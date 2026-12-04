@@ -1,0 +1,37 @@
+# ╔══════════════════════════════════════════════════════════════════╗
+# ║  🏠 Home Assistant helpers needed by the alarm keypad             ║
+# ╚══════════════════════════════════════════════════════════════════╝
+#
+#  You need four Toggle helpers (input_boolean). Pick ONE way:
+#
+#  🖱️ A) In the UI (easiest)
+#     Settings → Devices & services → Helpers → + Create helper → Toggle
+#     Create these four names and Home Assistant makes the entity IDs:
+#        Away Mode                 →  input_boolean.away_mode
+#        Maid Mode                 →  input_boolean.maid_mode
+#        Night Mode                →  input_boolean.night_mode
+#        Night Alarm Grace Active  →  input_boolean.night_alarm_grace_active
+#
+#  📄 B) In YAML
+#     Paste the block below into configuration.yaml (or a package file),
+#     then Developer tools → YAML → "Input booleans" reload.
+#
+#  Already have helpers with other names? Keep them, and just change the
+#  *_entity lines in the "YOUR SETTINGS" block of the ESPHome YAML.
+
+input_boolean:
+  away_mode:
+    name: Away Mode
+    icon: mdi:home-export-outline
+
+  maid_mode:
+    name: Maid Mode
+    icon: mdi:broom
+
+  night_mode:
+    name: Night Mode
+    icon: mdi:weather-night
+
+  night_alarm_grace_active:
+    name: Night Alarm Grace Active
+    icon: mdi:timer-alert-outline

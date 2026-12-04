@@ -1,0 +1,22 @@
+# 🔒 Never commit real secrets
+secrets.yaml
+**/secrets.yaml
+*.secret
+.env
+.env.*
+
+# Your personal word list for the safety scanner (stays on your computer)
+.private-blocklist.txt
+
+# ESPHome / Home Assistant build + runtime files
+.esphome/
+**/.esphome/
+.storage/
+*.db
+*.db-shm
+*.db-wal
+*.log
+
+# OS clutter
+.DS_Store
+Thumbs.db
