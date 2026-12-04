@@ -1117,7 +1117,7 @@ m5stack-dial-alarm-keypad/
 
 **Built this?** Tell me what you're using your Dial for in the video comments! 🙌
 
-[![Buy Me a Coffee](https://img.shields.io/badge/☕_Buy_me_a_coffee-support_the_channel-FFDD00?style=for-the-badge&labelColor=313F40)](https://buymeacoffee.com/automateverything)
+<a href="https://buymeacoffee.com/automateverything"><img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" alt="Buy Me a Coffee" height="60"></a>
 
 [⬅️ Back to all projects](../README.md)
 

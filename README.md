@@ -17,25 +17,10 @@
 
 ## 📺 Projects
 
-<a href="m5stack-dial-alarm-keypad/"><img src="m5stack-dial-alarm-keypad/images/banner.svg" alt="DIY Alarm Keypad" width="100%"></a>
-
-### 🔢 [DIY Alarm Keypad](m5stack-dial-alarm-keypad/)
-
-Toggle Away & Maid mode with a PIN, and disarm a Night Mode alert on a round touchscreen.
-
-**🛠️ Hardware:** M5Stack Dial &nbsp;·&nbsp; **📋 [Get the YAML](m5stack-dial-alarm-keypad/#-the-complete-yaml)** &nbsp;·&nbsp; **📖 [Setup guide](m5stack-dial-alarm-keypad/)**
-
-<br>
-
-<a href="visual-dashboard/"><img src="visual-dashboard/images/banner.svg" alt="Visual Dashboard" width="100%"></a>
-
-### 🖼️ [Visual Dashboard](visual-dashboard/)
-
-A picture-based dashboard where every device is a photo that lights up when it's on.
-
-**🛠️ Needs:** Wall tablet + HACS cards &nbsp;·&nbsp; **📋 [Get the YAML](visual-dashboard/#-the-complete-yaml)** &nbsp;·&nbsp; **📖 [Setup guide](visual-dashboard/)**
-
-<br>
+| | Project | What it is | Hardware |
+|:-:|---|---|---|
+| <img src="m5stack-dial-alarm-keypad/images/banner.svg" width="220"> | **[DIY Alarm Keypad](m5stack-dial-alarm-keypad/)**<br><br>📋 [**Get the YAML**](m5stack-dial-alarm-keypad/#-the-complete-yaml) | Toggle Away & Maid mode with a PIN, and disarm a Night Mode alert on a round touchscreen | M5Stack Dial |
+| <img src="visual-dashboard/images/banner.svg" width="220"> | **[Visual Dashboard](visual-dashboard/)**<br><br>📋 [**Get the YAML**](visual-dashboard/#-the-complete-yaml) | A picture-based dashboard where every device is a photo that lights up when it's on | Wall tablet + HACS cards |
 
 *More projects coming with every new video.* 🎬
 
@@ -80,7 +65,7 @@ These configs are free. If one saved you a weekend, you can say thanks here:
 
 <div align="center">
 
-[![Buy Me a Coffee](https://img.shields.io/badge/☕_Buy_me_a_coffee-support_the_channel-FFDD00?style=for-the-badge&labelColor=313F40)](https://buymeacoffee.com/automateverything)
+<a href="https://buymeacoffee.com/automateverything"><img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" alt="Buy Me a Coffee" height="60"></a>
 
 </div>
 
