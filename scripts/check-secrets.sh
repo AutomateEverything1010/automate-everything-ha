@@ -29,7 +29,7 @@ FILES=$(printf '%s\n' "$FILES" | grep -v -e '^scripts/check-secrets\.sh$' -e '^$
 flag() { # title, grep output
   if [ -n "$2" ]; then
     printf '%s✗ %s%s\n' "$RED$BLD" "$1" "$RST"
-    printf '%s\n' "$2" | sed 's/^/    /'
+    printf '%s\n' "$2" | cut -c1-200 | sed 's/^/    /'
     problems=$((problems + 1))
   else
     printf '%s✓%s %s\n' "$GRN" "$RST" "$1"
@@ -76,7 +76,7 @@ flag "No e-mail addresses" \
 # 7. Tokens: JWT (HA long-lived tokens), GitHub, generic long keys
 flag "No tokens or long keys" \
   "$( { scan 'eyJ[A-Za-z0-9_-]{10,}\.|gh[pousr]_[A-Za-z0-9]{20,}|sk-[A-Za-z0-9]{20,}'
-        scan '[A-Za-z0-9+/]{40,}={0,2}' | grep -v 'https\?://'; } | sort -u || true)"
+        scan '[A-Za-z0-9+/]{40,}={0,2}' | grep -v -e 'https\?://' -e 'data:image/'; } | sort -u || true)"
 
 # 8. Remote-access URLs that point at someone's house
 flag "No remote-access URLs (Nabu Casa, DuckDNS, ...)" \
