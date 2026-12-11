@@ -1,0 +1,38 @@
+# ╔══════════════════════════════════════════════════════════════════╗
+# ║  📺 Dashboard card: Test and Close buttons for the TV popup        ║
+# ╚══════════════════════════════════════════════════════════════════╝
+#
+#  How to add it:
+#    1. Open your dashboard → ✏️ Edit → + Add card → scroll down → Manual
+#    2. Delete what's in the box and paste everything below this comment
+#    3. Change ✏️ the camera entity to yours → Save
+#
+#  Uses only built-in cards, nothing to install from HACS.
+
+type: vertical-stack
+cards:
+  - type: picture-entity
+    entity: camera.your_door_camera        # ✏️ your door camera
+    name: Front Door
+    camera_view: auto
+    show_state: false
+
+  - type: grid
+    columns: 2
+    square: false
+    cards:
+      - type: button
+        name: Test TV popup
+        icon: mdi:doorbell-video
+        tap_action:
+          action: perform-action
+          perform_action: script.tv_doorbell_test
+          confirmation:
+            text: Show a test popup on the TV?
+
+      - type: button
+        name: Close TV popup
+        icon: mdi:close-box-outline
+        tap_action:
+          action: perform-action
+          perform_action: script.tv_doorbell_close

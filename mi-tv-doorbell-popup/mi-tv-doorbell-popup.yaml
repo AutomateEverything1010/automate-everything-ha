@@ -1,0 +1,163 @@
+# ╔══════════════════════════════════════════════════════════════════════╗
+# ║   Doorbell on the TV  ·  Home Assistant + Corner Player (Android TV) ║
+# ╚══════════════════════════════════════════════════════════════════════╝
+#
+#  What it does
+#    🔔  Someone rings the doorbell
+#    📺  The door camera pops up in a corner of the TV, over whatever is on
+#        (Netflix, YouTube, live TV, an HDMI input...), with "Someone is at the door"
+#    ⏱️  It closes by itself after 45 seconds and the TV carries on
+#
+#  This is a Home Assistant PACKAGE: one file holding the rest_command,
+#  the automation, and a test and a close script. Save it as
+#      /config/packages/mi-tv-doorbell-popup.yaml
+#  (see step 5 of the README for the one line that turns packages on).
+#
+#  To make it yours you only need to:
+#    1. Put your TV's address and token in secrets.yaml  (copy secrets.example.yaml)
+#    2. Change the 4 lines marked ✏️ in the automation below
+#    3. Restart Home Assistant, then run the script "📺 Test the TV doorbell popup"
+#
+#  Step-by-step guide: README.md in this folder.
+
+
+# ════════════════════════════════════════════════════════════════════════
+#  📡 THE REQUEST: how Home Assistant talks to Corner Player on the TV
+#     The TV's address and token come from secrets.yaml, never from this file.
+#     Nothing to change here.
+# ════════════════════════════════════════════════════════════════════════
+rest_command:
+
+  tv_doorbell:
+    url: !secret corner_player_doorbell_url       # http://<your-tv-ip>:8765/doorbell
+    method: post
+    headers:
+      Authorization: !secret corner_player_auth   # "Bearer <the token shown in Corner Player>"
+    content_type: "application/json"
+    timeout: 10
+    payload: >-
+      {{ {"event": event | default("ring"),
+          "device": device | default("Front Door"),
+          "camera": camera | default(""),
+          "url": url | default(""),
+          "seconds": seconds | default(45)} | to_json }}
+
+  # ── 📺 A second TV? Remove the # from these lines ─────────────────────
+  #    (and add its two lines to secrets.yaml, see secrets.example.yaml)
+  # tv2_doorbell:
+  #   url: !secret corner_player2_doorbell_url
+  #   method: post
+  #   headers:
+  #     Authorization: !secret corner_player2_auth
+  #   content_type: "application/json"
+  #   timeout: 10
+  #   payload: >-
+  #     {{ {"event": event | default("ring"),
+  #         "device": device | default("Front Door"),
+  #         "camera": camera | default(""),
+  #         "url": url | default(""),
+  #         "seconds": seconds | default(45)} | to_json }}
+
+
+# ════════════════════════════════════════════════════════════════════════
+#  ⚙️ THE AUTOMATION: doorbell rings → popup on the TV
+# ════════════════════════════════════════════════════════════════════════
+automation:
+
+  - id: tv_doorbell_popup
+    alias: "📺 Doorbell → popup on the TV"
+    description: "Shows the door camera in a corner of the TV when someone rings."
+    mode: single
+    max_exceeded: silent
+
+    triggers:
+      # ✏️ 1 · What "the doorbell rang" means in YOUR home.
+      #        Here: a Toggle helper that turns ON when the bell is pressed.
+      #        Using a Ring, Reolink or Zigbee button instead? The README has
+      #        a ready-made trigger for each.
+      - trigger: state
+        entity_id: input_boolean.your_doorbell
+        from: "off"
+        to: "on"
+
+    variables:
+      # ── ✏️ YOUR SETTINGS ──────────────────────────────────────────────
+      door_camera: camera.your_door_camera     # ✏️ 2 · your door camera's entity
+      ha_url: "http://YOUR_HA_IP:8123"         # ✏️ 3 · Home Assistant, as the TV reaches it
+                                               #        (use the IP address, not homeassistant.local)
+      door_name: "Front Door"                  # ✏️ 4 · the title on the popup
+      popup_seconds: 45                        # how long it stays up (10 to 3600)
+
+      # Optional: the name of a camera you ALSO saved inside Corner Player
+      # (with its rtsp:// address). Gives the smoothest live video.
+      # Leave it "" to stream the camera through Home Assistant instead.
+      tv_camera_name: ""
+
+      # ── Nothing to change below ───────────────────────────────────────
+      #  Home Assistant's camera stream, with the camera's own short-lived
+      #  access token, so the TV needs no Home Assistant login.
+      camera_stream: >-
+        {% set token = state_attr(door_camera, 'access_token') %}
+        {{ ha_url ~ '/api/camera_proxy_stream/' ~ door_camera ~ '?token=' ~ token if token else '' }}
+
+    actions:
+      - action: rest_command.tv_doorbell
+        continue_on_error: true
+        data:
+          event: ring
+          device: "{{ door_name }}"
+          camera: "{{ tv_camera_name }}"
+          url: "{{ '' if tv_camera_name else camera_stream }}"
+          seconds: "{{ popup_seconds }}"
+
+      # 📺 Second TV: remove the # from these lines too
+      # - action: rest_command.tv2_doorbell
+      #   continue_on_error: true
+      #   data:
+      #     event: ring
+      #     device: "{{ door_name }}"
+      #     camera: "{{ tv_camera_name }}"
+      #     url: "{{ '' if tv_camera_name else camera_stream }}"
+      #     seconds: "{{ popup_seconds }}"
+
+  # ── 🚪 OPTIONAL: door opens → close the popup (someone answered it) ──
+  #    Needs a door sensor. Remove the # from these lines and change ✏️ 5.
+  # - id: tv_doorbell_close_on_door_open
+  #   alias: "📺 Door opened → close the TV popup"
+  #   mode: single
+  #   triggers:
+  #     - trigger: state
+  #       entity_id: binary_sensor.your_front_door   # ✏️ 5 · your door sensor
+  #       from: "off"
+  #       to: "on"
+  #   actions:
+  #     - action: script.tv_doorbell_close
+
+
+# ════════════════════════════════════════════════════════════════════════
+#  🧪 TEST + ❌ CLOSE BUTTONS (scripts)
+#     Settings → Automations & scenes → Scripts → "📺 Test the TV doorbell popup" → ▶️
+#     Put both on a dashboard with dashboard-card.yaml in this folder.
+# ════════════════════════════════════════════════════════════════════════
+script:
+
+  tv_doorbell_test:
+    alias: "📺 Test the TV doorbell popup"
+    icon: mdi:doorbell-video
+    sequence:
+      - action: rest_command.tv_doorbell
+        data:
+          event: test
+          device: "Front Door"
+          seconds: 15
+
+  # ❌ CLOSE BUTTON: closes the popup straight away (you've seen who it is)
+  tv_doorbell_close:
+    alias: "📺 Close the TV doorbell popup"
+    icon: mdi:close-box-outline
+    sequence:
+      - action: rest_command.tv_doorbell
+        data:
+          event: dismiss
+          device: "Front Door"
+
