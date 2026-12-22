@@ -1,0 +1,135 @@
+# ╔══════════════════════════════════════════════════════════════════════╗
+# ║   Bathroom on autopilot  ·  IKEA MYGGSPRAY + Home Assistant          ║
+# ╚══════════════════════════════════════════════════════════════════════╝
+#
+#  What it does
+#    💡  Walk in: the light turns on
+#    🌀  Still there after 2 minutes: the exhaust fan starts
+#    🚪  No motion for 5 minutes: light off, fan off 10 minutes later
+#    🚿  Shower fix: while the water heater or fan is on, the light waits
+#        15 minutes instead of 5 (the sensor can't see you behind glass)
+#
+#  This is a Home Assistant PACKAGE. Save it as
+#      /config/packages/ikea-motion-sensor-bathroom.yaml
+#  Change only the ✏️ YOUR SETTINGS block, then restart Home Assistant.
+#
+#  Step-by-step guide: README.md in this folder.
+
+automation:
+
+  # ══════════════════════════════════════════════════════════════════════
+  #  💡 RULE 1: walk in → light on
+  # ══════════════════════════════════════════════════════════════════════
+  - id: bathroom_light_on_with_motion
+    alias: "🚿 Bathroom: light on with motion"
+    description: "Turns the bathroom light on as soon as the sensor sees motion."
+    mode: single
+    max_exceeded: silent
+
+    # ── ✏️ YOUR SETTINGS ─────────────────────────────────────────────────
+    #  Change only the part AFTER each &name. All three rules below reuse
+    #  these values, so you never have to type them again.
+    variables:
+      motion_sensor: &motion binary_sensor.your_bathroom_motion   # ✏️ 1 · MYGGSPRAY "Occupancy"
+      bathroom_light: &light switch.your_bathroom_light           # ✏️ 2 · a light. or switch.
+      exhaust_fan: &fan switch.your_bathroom_fan                  # ✏️ 3 · a switch. or fan.
+      water_heater: &heater switch.your_water_heater              # ✏️ 4 · no heater? put your FAN here again
+
+      fan_starts_after: &fan_after "00:02:00"     # in the room this long → fan on
+      light_off_after: &off_after "00:05:00"      # no motion this long → light off
+      extra_shower_time: &shower_extra "00:10:00" # added while the heater or fan is on
+      fan_keeps_running: &fan_extra "00:10:00"    # clears the steam after the light is off
+
+    # ── Nothing to change below ──────────────────────────────────────────
+    triggers:
+      - trigger: state
+        entity_id: *motion
+        to: "on"
+    actions:
+      - action: homeassistant.turn_on
+        target:
+          entity_id: *light
+
+  # ══════════════════════════════════════════════════════════════════════
+  #  🌀 RULE 2: still there after 2 minutes → exhaust fan on
+  #     Needs the light on for 2 minutes AND motion at or after that point.
+  #     A quick hand-wash leaves the light on for a while, but nobody is
+  #     moving any more, so the fan stays off.
+  # ══════════════════════════════════════════════════════════════════════
+  - id: bathroom_fan_on_long_visit
+    alias: "🚿 Bathroom: fan on for longer visits"
+    description: "Starts the exhaust fan when someone is still moving after 2 minutes."
+    mode: single
+    max_exceeded: silent
+    triggers:
+      - trigger: state
+        entity_id: *light
+        to: "on"
+        for: *fan_after
+      - trigger: state
+        entity_id: *motion
+        to: "on"
+    conditions:
+      - condition: state
+        entity_id: *light
+        state: "on"
+        for: *fan_after
+      - condition: state
+        entity_id: *motion
+        state: "on"
+    actions:
+      - action: homeassistant.turn_on
+        target:
+          entity_id: *fan
+
+  # ══════════════════════════════════════════════════════════════════════
+  #  🚪 RULE 3: nobody there → light off, then fan off
+  # ══════════════════════════════════════════════════════════════════════
+  - id: bathroom_off_when_empty
+    alias: "🚿 Bathroom: off when empty"
+    description: "Light off after no motion, with extra time for showers. The fan follows later."
+    mode: restart
+    triggers:
+      - trigger: state
+        entity_id: *motion
+        to: "off"
+        for: *off_after
+    actions:
+      # 🚿 The shower fix: heater or fan on? Give it 10 more minutes.
+      - if:
+          - condition: or
+            conditions:
+              - condition: state
+                entity_id: *heater
+                state: "on"
+              - condition: state
+                entity_id: *fan
+                state: "on"
+        then:
+          - wait_for_trigger:
+              - trigger: state
+                entity_id: *motion
+                to: "on"
+            timeout: *shower_extra
+            continue_on_timeout: true
+
+      # Motion during the wait means someone is there: stop here, light stays on.
+      # The countdown starts again when the sensor next clears.
+      # (Keep this OUTSIDE the "if" above, or it won't stop the whole rule.)
+      - condition: state
+        entity_id: *motion
+        state: "off"
+
+      - action: homeassistant.turn_off
+        target:
+          entity_id: *light
+
+      # 🌀 Let the fan clear the steam, then stop it if the room is still empty
+      - delay: *fan_extra
+      - condition: state
+        entity_id: *motion
+        state: "off"
+        for: *off_after
+      - action: homeassistant.turn_off
+        target:
+          entity_id: *fan

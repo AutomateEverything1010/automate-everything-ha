@@ -22,6 +22,7 @@
 | <img src="m5stack-dial-alarm-keypad/images/banner.svg" width="220"> | **[DIY Alarm Keypad](m5stack-dial-alarm-keypad/)**<br><br>📋 [**Get the YAML**](m5stack-dial-alarm-keypad/#-the-complete-yaml) | Toggle Away & Maid mode with a PIN, and disarm a Night Mode alert on a round touchscreen | M5Stack Dial |
 | <img src="visual-dashboard/images/banner.svg" width="220"> | **[Visual Dashboard](visual-dashboard/)**<br><br>📋 [**Get the YAML**](visual-dashboard/#-the-complete-yaml) | A picture-based dashboard where every device is a photo that lights up when it's on | Wall tablet + HACS cards |
 | <img src="mi-tv-doorbell-popup/images/banner.svg" width="220"> | **[Doorbell on the TV](mi-tv-doorbell-popup/)**<br><br>📋 [**Get the YAML**](mi-tv-doorbell-popup/#-the-complete-yaml) | The door camera pops up in a corner of the TV, over any app, whenever someone rings | Android TV + Corner Player |
+| <img src="ikea-motion-sensor-bathroom/images/banner.svg" width="220"> | **[Bathroom on Autopilot](ikea-motion-sensor-bathroom/)**<br><br>📋 [**Get the YAML**](ikea-motion-sensor-bathroom/#-the-complete-yaml) | Lights and exhaust fan run by one $7 motion sensor, with a fix for lights going off mid-shower | IKEA MYGGSPRAY + any Thread border router |
 
 *More projects coming with every new video.* 🎬
 
