@@ -1,0 +1,77 @@
+# ╔══════════════════════════════════════════════════════════════════════╗
+# ║   Any button as a doorbell  ·  Tapo H110 + Home Assistant            ║
+# ╚══════════════════════════════════════════════════════════════════════╝
+#
+#  What it does
+#    🔔  Someone presses the button: every hub you list rings
+#    🌙  Quiet mode is on: the hubs stay silent, your phone gets a message
+#    ✋  Someone keeps pressing: it rings once, not over and over
+#
+#  This is a Home Assistant PACKAGE. Save it as
+#      /config/packages/tapo-h110-doorbell-chime.yaml
+#  Change only the ✏️ YOUR SETTINGS block, then restart Home Assistant.
+#
+#  Step-by-step guide: README.md in this folder.
+
+# ── Two helpers, created for you ──────────────────────────────────────────
+input_button:
+  doorbell:
+    name: Doorbell
+    icon: mdi:doorbell
+
+input_boolean:
+  doorbell_quiet:
+    name: Doorbell quiet mode
+    icon: mdi:bell-sleep
+
+automation:
+  - id: doorbell_chime
+    alias: "🔔 Doorbell: ring the chime"
+    description: "Rings the hubs, or messages the phone when quiet mode is on."
+    mode: single          # presses during a ring are ignored
+    max_exceeded: silent
+
+    # ── ✏️ YOUR SETTINGS ─────────────────────────────────────────────────
+    #  Change only the part AFTER each &name.
+    variables:
+      chimes: &chimes                                    # ✏️ 1 · your hub's siren entity
+        - siren.your_tapo_hub
+        # - siren.your_second_hub                        #      a second hub? remove the first #
+      phone: &phone notify.mobile_app_your_phone         # ✏️ 2 · your phone
+
+      ring_sound: &sound "Doorbell Ring 3"               # any sound from the hub's list
+      ring_volume: &volume 1                             # 0.1 = quiet, 1 = loudest
+      ring_seconds: &seconds 10                          # how long it rings
+
+    # ── Nothing to change below ──────────────────────────────────────────
+    triggers:
+      - trigger: state
+        entity_id: input_button.doorbell
+        not_from: "unavailable"
+        not_to:
+          - "unavailable"
+          - "unknown"
+    actions:
+      - if:
+          - condition: state
+            entity_id: input_boolean.doorbell_quiet
+            state: "on"
+        then:
+          # 🌙 Quiet mode: phone only
+          - action: *phone
+            data:
+              title: "🔔 Doorbell"
+              message: "Someone is at the door."
+        else:
+          # 🔔 Ring. The sound is chosen every time, so if you also use the
+          #    hub as an alarm, a visitor never gets the alarm sound.
+          - action: siren.turn_on
+            target:
+              entity_id: *chimes
+            data:
+              tone: *sound
+              volume_level: *volume
+              duration: *seconds
+      # ✋ Ignore repeat presses until the ring is over
+      - delay:
+          seconds: *seconds
